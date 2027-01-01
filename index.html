@@ -289,6 +289,9 @@
           teacherName: 'Budi Santoso, S.Pd.',
           tanggal: todayStr,
           jamKe: '1-2',
+          waktuMulai: '07:00',
+          waktuSelesai: '08:20',
+          jenisKegiatan: 'Mengajar',
           classId: 'c1',
           namaKelas: 'VII A',
           subjectId: 's1',
@@ -313,6 +316,9 @@
           teacherName: 'Siti Rahma, S.Pd.',
           tanggal: todayStr,
           jamKe: '3-4',
+          waktuMulai: '08:20',
+          waktuSelesai: '09:40',
+          jenisKegiatan: 'Mengajar',
           classId: 'c1',
           namaKelas: 'VII A',
           subjectId: 's2',
@@ -713,6 +719,12 @@
           (j.teacherName || '').toLowerCase().includes(q)
         );
       }
+      // Urutkan kronologis: tanggal terbaru lalu waktu mulai 07:00 -> 15:00
+      list.sort((a, b) => {
+        const tCmp = (a.tanggal || '').localeCompare(b.tanggal || '');
+        if (tCmp !== 0) return tCmp;
+        return (a.waktuMulai || '07:00').localeCompare(b.waktuMulai || '07:00');
+      });
       return list;
     }
 
@@ -888,40 +900,82 @@
         </div>
 
         ${list.length ? `
-          <div class="space-y-3.5">
-            ${list.map(j => `
-              <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-soft card-hover">
-                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap mb-1">
-                      <span class="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-bold">${esc(j.namaKelas)}</span>
-                      <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">${esc(j.namaMapel)}</span>
-                    </div>
-                    <h4 class="text-base font-bold text-slate-900">${esc(j.materi)}</h4>
-                    <p class="text-xs font-medium text-slate-500 mt-1">
-                      ${formatTanggal(j.tanggal)} • Jam ke-${esc(j.jamKe)} • Oleh: <b>${esc(j.teacherName)}</b>
-                    </p>
-                    <p class="text-xs text-slate-600 mt-2 bg-slate-50 p-3 rounded-xl border border-slate-100">${esc(j.catatanRefleksi || 'Tidak ada catatan refleksi.')}</p>
-                    <div class="flex items-center gap-3 mt-3 text-[11px] font-bold text-slate-600 flex-wrap">
-                      <span class="text-emerald-600">Hadir: ${Number(j.jumlahHadir || 0)}</span>
-                      <span class="text-blue-600">Izin: ${Number(j.jumlahIzin || 0)}${(j.muridIzin || []).length ? ` (${esc(j.muridIzin.join(', '))})` : ''}</span>
-                      <span class="text-amber-600">Sakit: ${Number(j.jumlahSakit || 0)}${(j.muridSakit || []).length ? ` (${esc(j.muridSakit.join(', '))})` : ''}</span>
-                      <span class="text-rose-600">Alpa: ${Number(j.jumlahAlpa || 0)}${(j.muridAlpa || []).length ? ` (${esc(j.muridAlpa.join(', '))})` : ''}</span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button onclick='window.__openJournalModal("${esc(j.id)}")' title="Edit"
-                      class="p-2 rounded-xl bg-slate-100 hover:bg-primary-50 text-slate-600 hover:text-primary-600">
-                      <i data-lucide="pencil" class="w-4 h-4"></i>
-                    </button>
-                    <button onclick='window.__confirmDelete("journals", "${esc(j.id)}", "jurnal ini")' title="Hapus"
-                      class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600">
-                      <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            `).join('')}
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-soft overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200/80 text-slate-500 uppercase tracking-wider">
+                    <th class="p-3.5 font-bold whitespace-nowrap">Tanggal & Waktu</th>
+                    <th class="p-3.5 font-bold whitespace-nowrap">Jenis / Kelas / Mapel</th>
+                    <th class="p-3.5 font-bold">Kegiatan / Materi</th>
+                    <th class="p-3.5 font-bold">Catatan / Refleksi</th>
+                    <th class="p-3.5 font-bold whitespace-nowrap text-center">H/I/S/A</th>
+                    <th class="p-3.5 font-bold whitespace-nowrap text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${list.map(j => {
+                    const isNon = j.jenisKegiatan === 'Non-Mengajar';
+                    return `
+                      <tr class="hover:bg-slate-50/70 transition-colors">
+                        <td class="p-3.5 whitespace-nowrap align-top">
+                          <div class="font-bold text-slate-800">${formatTanggal(j.tanggal)}</div>
+                          ${(j.waktuMulai || j.waktuSelesai) ? `
+                            <div class="text-[11px] font-bold text-indigo-600 mt-0.5">${esc(j.waktuMulai || '07:00')} – ${esc(j.waktuSelesai || '15:00')}</div>
+                          ` : ''}
+                          ${!isNon && j.jamKe ? `<div class="text-[11px] text-slate-400">Jam ke-${esc(j.jamKe)}</div>` : ''}
+                        </td>
+                        <td class="p-3.5 align-top whitespace-nowrap">
+                          <span class="inline-block px-2 py-0.5 rounded-full ${isNon ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'} text-[10px] font-bold mb-1">
+                            ${isNon ? 'Di Luar Mengajar' : 'Mengajar'}
+                          </span>
+                          ${isNon ? '' : `
+                            <div class="font-bold text-slate-800">${esc(j.namaKelas)}</div>
+                            <div class="text-[11px] text-slate-500">${esc(j.namaMapel)}</div>
+                          `}
+                        </td>
+                        <td class="p-3.5 align-top min-w-[180px]">
+                          <div class="font-bold text-slate-900">${esc(j.materi)}</div>
+                          <div class="text-[11px] text-slate-400 mt-0.5">Oleh: ${esc(j.teacherName)}</div>
+                        </td>
+                        <td class="p-3.5 align-top text-slate-600 min-w-[150px]">
+                          ${esc(j.catatanRefleksi || '-')}
+                        </td>
+                        <td class="p-3.5 align-top text-center whitespace-nowrap">
+                          ${isNon ? '<span class="text-slate-400">-</span>' : `
+                            <div class="font-bold text-slate-800">
+                              <span class="text-emerald-600">${Number(j.jumlahHadir || 0)}</span> /
+                              <span class="text-blue-600">${Number(j.jumlahIzin || 0)}</span> /
+                              <span class="text-amber-600">${Number(j.jumlahSakit || 0)}</span> /
+                              <span class="text-rose-600">${Number(j.jumlahAlpa || 0)}</span>
+                            </div>
+                            ${((j.muridIzin || []).length || (j.muridSakit || []).length || (j.muridAlpa || []).length) ? `
+                              <div class="text-[10px] text-slate-500 mt-1 text-left">
+                                ${(j.muridIzin || []).length ? `<div><b class="text-blue-600">I:</b> ${esc(j.muridIzin.join(', '))}</div>` : ''}
+                                ${(j.muridSakit || []).length ? `<div><b class="text-amber-600">S:</b> ${esc(j.muridSakit.join(', '))}</div>` : ''}
+                                ${(j.muridAlpa || []).length ? `<div><b class="text-rose-600">A:</b> ${esc(j.muridAlpa.join(', '))}</div>` : ''}
+                              </div>
+                            ` : ''}
+                          `}
+                        </td>
+                        <td class="p-3.5 align-top whitespace-nowrap text-center">
+                          <div class="inline-flex items-center gap-1.5">
+                            <button onclick='window.__openJournalModal("${esc(j.id)}")' title="Edit"
+                              class="p-2 rounded-xl bg-slate-100 hover:bg-primary-50 text-slate-600 hover:text-primary-600">
+                              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick='window.__confirmDelete("journals", "${esc(j.id)}", "jurnal ini")' title="Hapus"
+                              class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
           </div>
         ` : `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
@@ -1069,11 +1123,12 @@
           <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
             <div>
               <h3 class="text-lg font-extrabold text-slate-900">
-                ${state.reportMode === 'absensi' ? 'Daftar Hadir Kelas yang Diampu' : 'Laporan Jurnal Harian Guru'}
+                ${state.reportMode === 'absensi' ? 'Daftar Hadir Kelas yang Diampu' : 'Laporan Jurnal Harian Guru (07:00 – 15:00)'}
               </h3>
               <p class="text-xs text-slate-500">
                 Guru: <b>${esc(signerTeacher.namaLengkap)}</b> •
                 Periode: <b>${state.reportFilterAllDates ? 'Semua Tanggal' : formatTanggal(state.reportDate)}</b>
+                ${state.reportMode === 'jurnal' ? ' • Semua Kegiatan Mengajar & Di Luar Mengajar' : ''}
               </p>
             </div>
             <div class="text-right">
@@ -1161,10 +1216,10 @@
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider">
-                    <th class="p-3 rounded-l-xl font-bold">Tanggal</th>
+                    <th class="p-3 rounded-l-xl font-bold">Tanggal & Waktu</th>
                     <th class="p-3 font-bold">Guru</th>
-                    <th class="p-3 font-bold">Kelas / Mapel</th>
-                    <th class="p-3 font-bold">Materi</th>
+                    <th class="p-3 font-bold">Jenis / Kelas / Mapel</th>
+                    <th class="p-3 font-bold">Kegiatan / Materi</th>
                     <th class="p-3 font-bold">H/I/S/A</th>
                     <th class="p-3 rounded-r-xl font-bold">Keterangan Murid</th>
                   </tr>
@@ -1172,16 +1227,25 @@
                 <tbody class="divide-y divide-slate-100">
                   ${list.length ? list.map(j => `
                     <tr>
-                      <td class="p-3 whitespace-nowrap font-semibold text-slate-700">${esc(j.tanggal)}</td>
+                      <td class="p-3 whitespace-nowrap font-semibold text-slate-700">
+                        <div>${esc(j.tanggal)}</div>
+                        ${(j.waktuMulai || j.waktuSelesai) ? `<div class="text-[11px] font-bold text-indigo-600">${esc(j.waktuMulai || '07:00')} – ${esc(j.waktuSelesai || '15:00')}</div>` : ''}
+                      </td>
                       <td class="p-3 font-medium text-slate-700">${esc(j.teacherName)}</td>
-                      <td class="p-3 font-medium text-slate-700">${esc(j.namaKelas)} — ${esc(j.namaMapel)}</td>
+                      <td class="p-3 font-medium text-slate-700">
+                        ${j.jenisKegiatan === 'Non-Mengajar'
+                          ? `<span class="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">Di Luar Mengajar</span>`
+                          : `${esc(j.namaKelas)} — ${esc(j.namaMapel)}`}
+                      </td>
                       <td class="p-3 text-slate-600">${esc(j.materi)}</td>
-                      <td class="p-3 whitespace-nowrap font-bold text-slate-700">${j.jumlahHadir}/${j.jumlahIzin}/${j.jumlahSakit}/${j.jumlahAlpa}</td>
+                      <td class="p-3 whitespace-nowrap font-bold text-slate-700">${j.jenisKegiatan === 'Non-Mengajar' ? '-' : `${j.jumlahHadir}/${j.jumlahIzin}/${j.jumlahSakit}/${j.jumlahAlpa}`}</td>
                       <td class="p-3 text-[11px] text-slate-600">
-                        ${(j.muridIzin || []).length ? `<div><b class="text-blue-600">I:</b> ${esc(j.muridIzin.join(', '))}</div>` : ''}
-                        ${(j.muridSakit || []).length ? `<div><b class="text-amber-600">S:</b> ${esc(j.muridSakit.join(', '))}</div>` : ''}
-                        ${(j.muridAlpa || []).length ? `<div><b class="text-rose-600">A:</b> ${esc(j.muridAlpa.join(', '))}</div>` : ''}
-                        ${!(j.muridIzin || []).length && !(j.muridSakit || []).length && !(j.muridAlpa || []).length ? '-' : ''}
+                        ${j.jenisKegiatan === 'Non-Mengajar' ? '-' : `
+                          ${(j.muridIzin || []).length ? `<div><b class="text-blue-600">I:</b> ${esc(j.muridIzin.join(', '))}</div>` : ''}
+                          ${(j.muridSakit || []).length ? `<div><b class="text-amber-600">S:</b> ${esc(j.muridSakit.join(', '))}</div>` : ''}
+                          ${(j.muridAlpa || []).length ? `<div><b class="text-rose-600">A:</b> ${esc(j.muridAlpa.join(', '))}</div>` : ''}
+                          ${!(j.muridIzin || []).length && !(j.muridSakit || []).length && !(j.muridAlpa || []).length ? '-' : ''}
+                        `}
                       </td>
                     </tr>
                   `).join('') : `
@@ -1550,6 +1614,8 @@
 
       if (type === 'journal') {
         const j = data || {};
+        const jenisKegiatan = j.jenisKegiatan || 'Mengajar';
+        const isNonMengajar = jenisKegiatan === 'Non-Mengajar';
         const selectedKelas = j.namaKelas || (state.classes[0]?.namaKelas || 'VII A');
         const classStudents = state.students.filter(s => s.kelas === selectedKelas);
         const izinSet = new Set(j.muridIzin || []);
@@ -1560,39 +1626,66 @@
           <div class="fixed inset-0 z-[100001] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
             <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl my-auto border border-slate-100 max-h-[92vh] overflow-y-auto custom-scroll">
               <div class="flex items-center justify-between mb-5">
-                <h3 class="text-lg font-extrabold text-slate-900">${j.id ? 'Edit Jurnal Mengajar' : 'Tambah Jurnal Baru'}</h3>
+                <h3 class="text-lg font-extrabold text-slate-900">${j.id ? 'Edit Jurnal Harian' : 'Tambah Jurnal Harian (07.00 – 15.00)'}</h3>
                 <button onclick="window.__closeModal()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
               </div>
               <form id="modal-form" data-type="journal" data-id="${esc(j.id || '')}" class="space-y-4">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-                    <input type="date" name="tanggal" value="${esc(j.tanggal || todayStr)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
+                    <input type="date" name="tanggal" value="${esc(j.tanggal || todayStr)}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Jam Ke-</label>
-                    <input type="text" name="jamKe" value="${esc(j.jamKe || '1-2')}" placeholder="mis. 1-2" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Mulai (07.00–15.00)</label>
+                    <input type="time" name="waktuMulai" min="07:00" max="15:00" value="${esc(j.waktuMulai || '07:00')}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
                   </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Kelas</label>
-                    <select id="journal-kelas-select" name="namaKelas" onchange="window.__reloadJournalModalStudents(this.value)" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-primary-600">
-                      ${ALL_CLASSES.map(k => `<option value="${k}" ${selectedKelas === k ? 'selected' : ''}>${k}</option>`).join('')}
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Selesai (07.00–15.00)</label>
+                    <input type="time" name="waktuSelesai" min="07:00" max="15:00" value="${esc(j.waktuSelesai || '08:20')}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Kegiatan</label>
+                    <select name="jenisKegiatan" onchange="window.__reloadJournalModalField('jenisKegiatan', this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-primary-600">
+                      <option value="Mengajar" ${!isNonMengajar ? 'selected' : ''}>Mengajar</option>
+                      <option value="Non-Mengajar" ${isNonMengajar ? 'selected' : ''}>Di Luar Mengajar</option>
                     </select>
                   </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Mata Pelajaran</label>
-                    <select name="namaMapel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-primary-600">
-                      ${getAvailableSubjects().map(m => `<option value="${esc(m)}" ${(j.namaMapel || state.currentUser?.mapelUtama) === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 mb-1">Materi / Topik Pembelajaran</label>
-                  <input type="text" name="materi" value="${esc(j.materi || '')}" required placeholder="Tulis materi pokok..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
                 </div>
 
+                ${isNonMengajar ? `
+                  <input type="hidden" name="jamKe" value="" />
+                  <input type="hidden" name="namaKelas" value="" />
+                  <input type="hidden" name="namaMapel" value="Non-Mengajar" />
+                ` : `
+                  <div class="grid grid-cols-3 gap-3">
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 mb-1">Jam Ke-</label>
+                      <input type="text" name="jamKe" value="${esc(j.jamKe || '1-2')}" placeholder="mis. 1-2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 mb-1">Kelas</label>
+                      <select id="journal-kelas-select" name="namaKelas" onchange="window.__reloadJournalModalStudents(this.value)" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-primary-600">
+                        ${ALL_CLASSES.map(k => `<option value="${k}" ${selectedKelas === k ? 'selected' : ''}>${k}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+                      <select name="namaMapel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-primary-600">
+                        ${getAvailableSubjects().map(m => `<option value="${esc(m)}" ${(j.namaMapel || state.currentUser?.mapelUtama) === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                `}
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">
+                    ${isNonMengajar ? 'Uraian Kegiatan Di Luar Mengajar' : 'Materi / Topik Pembelajaran'}
+                  </label>
+                  <input type="text" name="materi" value="${esc(j.materi || '')}" required
+                    placeholder="${isNonMengajar ? 'mis. Rapat dinas, menyusun modul ajar, membina ekskul, piket...' : 'Tulis materi pokok...'}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-primary-600" />
+                </div>
+
+                ${isNonMengajar ? '' : `
                 <!-- Absensi Murid: Izin, Sakit, Alpa (dengan nama murid) + Hadir -->
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-3">
                   <div class="flex items-center justify-between flex-wrap gap-2">
@@ -1667,6 +1760,7 @@
                     </div>
                   </div>
                 </div>
+                `}
 
                 <div>
                   <label class="block text-xs font-bold text-slate-600 mb-1">Catatan / Refleksi</label>
@@ -1994,22 +2088,27 @@
           const fd = new FormData(modalForm);
 
           if (type === 'journal') {
+            const jenisKegiatan = fd.get('jenisKegiatan') || 'Mengajar';
+            const isNonMengajar = jenisKegiatan === 'Non-Mengajar';
             const parseNames = (txt) => (txt || '').split(',').map(s => s.trim()).filter(Boolean);
-            const muridIzin = parseNames(fd.get('muridIzinText'));
-            const muridSakit = parseNames(fd.get('muridSakitText'));
-            const muridAlpa = parseNames(fd.get('muridAlpaText'));
-            const totalKelas = Number(document.getElementById('total-murid-kelas')?.value || 0);
-            const hadirCalc = totalKelas > 0
+            const muridIzin = isNonMengajar ? [] : parseNames(fd.get('muridIzinText'));
+            const muridSakit = isNonMengajar ? [] : parseNames(fd.get('muridSakitText'));
+            const muridAlpa = isNonMengajar ? [] : parseNames(fd.get('muridAlpaText'));
+            const totalKelas = isNonMengajar ? 0 : Number(document.getElementById('total-murid-kelas')?.value || 0);
+            const hadirCalc = isNonMengajar ? 0 : (totalKelas > 0
               ? Math.max(0, totalKelas - (muridIzin.length + muridSakit.length + muridAlpa.length))
-              : Number(fd.get('jumlahHadir') || 0);
+              : Number(fd.get('jumlahHadir') || 0));
 
             const payload = {
               teacherId: state.currentUser.id,
               teacherName: state.currentUser.namaLengkap,
               tanggal: fd.get('tanggal'),
-              jamKe: fd.get('jamKe'),
-              namaKelas: fd.get('namaKelas'),
-              namaMapel: fd.get('namaMapel'),
+              waktuMulai: fd.get('waktuMulai') || '07:00',
+              waktuSelesai: fd.get('waktuSelesai') || '08:20',
+              jenisKegiatan,
+              jamKe: isNonMengajar ? '' : (fd.get('jamKe') || ''),
+              namaKelas: isNonMengajar ? '' : (fd.get('namaKelas') || ''),
+              namaMapel: isNonMengajar ? 'Non-Mengajar' : (fd.get('namaMapel') || ''),
               materi: fd.get('materi'),
               jumlahHadir: hadirCalc,
               jumlahIzin: muridIzin.length,
@@ -2081,6 +2180,20 @@
     window.__reloadJournalModalStudents = (kelasBaru) => {
       const currentData = state.modal?.data || {};
       state.modal = { type: 'journal', data: { ...currentData, namaKelas: kelasBaru } };
+      render();
+    };
+    window.__reloadJournalModalField = (field, val) => {
+      const currentData = state.modal?.data || {};
+      const form = document.getElementById('modal-form');
+      if (form) {
+        const fd = new FormData(form);
+        currentData.tanggal = fd.get('tanggal') || currentData.tanggal;
+        currentData.waktuMulai = fd.get('waktuMulai') || currentData.waktuMulai;
+        currentData.waktuSelesai = fd.get('waktuSelesai') || currentData.waktuSelesai;
+        currentData.materi = fd.get('materi') || currentData.materi;
+        currentData.catatanRefleksi = fd.get('catatanRefleksi') || currentData.catatanRefleksi;
+      }
+      state.modal = { type: 'journal', data: { ...currentData, [field]: val } };
       render();
     };
     window.__recalcAttendance = () => {
@@ -2274,12 +2387,18 @@
     };
     window.__exportCSV = () => {
       const rows = getReportJournals();
-      const header = ['Tanggal', 'Jam Ke', 'Guru', 'Kelas', 'Mapel', 'Materi', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
+      const header = ['Tanggal', 'Waktu Mulai', 'Waktu Selesai', 'Jenis Kegiatan', 'Jam Ke', 'Guru', 'Kelas', 'Mapel', 'Kegiatan / Materi', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
       const csv = [
         header.join(','),
         ...rows.map(j => [
-          j.tanggal, j.jamKe, `"${(j.teacherName || '').replace(/"/g, '""')}"`,
-          `"${(j.namaKelas || '').replace(/"/g, '""')}"`, `"${(j.namaMapel || '').replace(/"/g, '""')}"`,
+          j.tanggal,
+          j.waktuMulai || '',
+          j.waktuSelesai || '',
+          j.jenisKegiatan === 'Non-Mengajar' ? 'Di Luar Mengajar' : 'Mengajar',
+          j.jamKe || '',
+          `"${(j.teacherName || '').replace(/"/g, '""')}"`,
+          `"${(j.namaKelas || '').replace(/"/g, '""')}"`,
+          `"${(j.namaMapel || '').replace(/"/g, '""')}"`,
           `"${(j.materi || '').replace(/"/g, '""')}"`,
           j.jumlahHadir, j.jumlahIzin, j.jumlahSakit, j.jumlahAlpa
         ].join(','))
