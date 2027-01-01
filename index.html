@@ -126,11 +126,11 @@
     // PASTE FIREBASE CONFIG ANDA DI SINI
     const firebaseConfig = {
       apiKey: "AIzaSyDFmI1R81zC6gK4fN2fpG1H3eFF6Ojr1j0",
-  authDomain: "jurnalku-4ef01.firebaseapp.com",
-  projectId: "jurnalku-4ef01",
-  storageBucket: "jurnalku-4ef01.firebasestorage.app",
-  messagingSenderId: "1090538973862",
-  appId: "1:1090538973862:web:141cebe9c9798f51322267"
+      authDomain: "jurnalku-4ef01.firebaseapp.com",
+      projectId: "jurnalku-4ef01",
+      storageBucket: "jurnalku-4ef01.firebasestorage.app",
+      messagingSenderId: "1090538973862",
+      appId: "1:1090538973862:web:141cebe9c9798f51322267"
     };
 
     // =========================================================================
@@ -367,16 +367,24 @@
       state.isLoading = true;
       render();
       try {
-        const [clsSnap, subSnap, tchSnap, schSnap, stuSnap] = await Promise.all([
+        const { collection, getDocs } = fbFs;
+        const [clsSnap, subSnap, tchSnap, schSnap, stuSnap, jSnap, settingsSnap] = await Promise.all([
           getDocs(collection(db, 'classes')),
           getDocs(collection(db, 'subjects')),
           getDocs(collection(db, 'teachers')),
           getDocs(collection(db, 'schedules')),
           getDocs(collection(db, 'students')),
+          getDocs(collection(db, 'journals')),
+          getDocs(collection(db, 'settings')),
         ]);
 
+        state.classes = clsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.subjects = subSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.teachers = tchSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.schedules = schSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.students = stuSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
         // Muat pengaturan sekolah (kop surat & kepala sekolah) dari Firestore
-        const settingsSnap = await getDocs(collection(db, 'settings'));
         const schoolDoc = settingsSnap.docs.find(d => d.id === 'school') || settingsSnap.docs[0];
         if (schoolDoc) {
           const sd = schoolDoc.data();
@@ -386,50 +394,56 @@
             nipKepalaSekolah: sd.nipKepalaSekolah || '',
           };
         }
-        const jSnap = await getDocs(jQuery);
+
         state.journals = jSnap.docs
           .map(d => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
       } catch (err) {
         console.error(err);
-        showToast('Gagal memuat data dari Firestore.', 'error');
+        showToast('Gagal memuat data dari Firestore: ' + err.message, 'error');
       } finally {
         state.isLoading = false;
         render();
       }
     }
 
-    async function saveCollectionItem(colName, itemData, editId = null) {
+    async function saveCollectionItem(colName, itemData, editId = null, skipReload = false) {
       if (IS_PREVIEW) {
         const list = state[colName];
         if (editId) {
           const idx = list.findIndex(x => x.id === editId);
           if (idx > -1) list[idx] = { ...list[idx], ...itemData, updatedAt: todayStr };
-          showToast('Data berhasil diperbarui (Mode Preview).');
+          if (!skipReload) showToast('Data berhasil diperbarui (Mode Preview).');
         } else {
-          const newId = colName[0] + Date.now();
+          const newId = colName[0] + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
           list.unshift({ id: newId, ...itemData, createdAt: todayStr, updatedAt: todayStr });
-          showToast('Data berhasil ditambahkan (Mode Preview).');
+          if (!skipReload) showToast('Data berhasil ditambahkan (Mode Preview).');
         }
-        state.modal = null;
-        render();
-        return;
+        if (!skipReload) {
+          state.modal = null;
+          render();
+        }
+        return true;
       }
 
       try {
         const { collection, addDoc, doc, updateDoc } = fbFs;
         if (editId) {
           await updateDoc(doc(db, colName, editId), { ...itemData, updatedAt: todayStr });
-          showToast('Data berhasil diperbarui di Firestore.');
+          if (!skipReload) showToast('Data berhasil diperbarui di Firestore.');
         } else {
           await addDoc(collection(db, colName), { ...itemData, createdAt: todayStr, updatedAt: todayStr });
-          showToast('Data berhasil disimpan ke Firestore.');
+          if (!skipReload) showToast('Data berhasil disimpan ke Firestore.');
         }
-        state.modal = null;
-        await loadAllData();
+        if (!skipReload) {
+          state.modal = null;
+          await loadAllData();
+        }
+        return true;
       } catch (err) {
         console.error(err);
-        showToast('Gagal menyimpan data: ' + err.message, 'error');
+        if (!skipReload) showToast('Gagal menyimpan data: ' + err.message, 'error');
+        return false;
       }
     }
 
@@ -1902,6 +1916,14 @@
       if (!file) return showToast('Pilih file Excel (.xlsx/.csv) terlebih dahulu.', 'error');
       if (!window.XLSX) return showToast('Library Excel belum termuat.', 'error');
 
+      const pickField = (row, keys) => {
+        for (const k of Object.keys(row)) {
+          const norm = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (keys.includes(norm)) return row[k];
+        }
+        return '';
+      };
+
       try {
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: 'array' });
@@ -1910,38 +1932,58 @@
         if (!rows.length) return showToast('File Excel kosong.', 'error');
 
         let count = 0;
+        let skipped = 0;
+        let failed = 0;
         for (const r of rows) {
           if (target === 'teachers') {
-            const namaLengkap = (r.namaLengkap || r.nama || '').toString().trim();
-            const username = (r.username || '').toString().trim();
-            if (!namaLengkap || !username) continue;
-            await saveCollectionItem('teachers', {
+            const namaLengkap = pickField(r, ['namalengkap', 'nama', 'namaguru', 'gtk']).toString().trim();
+            const username = pickField(r, ['username', 'user', 'akun', 'nip']).toString().trim();
+            if (!namaLengkap || !username) {
+              skipped++;
+              continue;
+            }
+            const ok = await saveCollectionItem('teachers', {
               namaLengkap,
-              nip: (r.nip || '').toString().trim(),
-              mapelUtama: (r.mapelUtama || r.mapel || '').toString().trim(),
+              nip: pickField(r, ['nip', 'nuptk']).toString().trim(),
+              mapelUtama: pickField(r, ['mapelutama', 'mapel', 'matapelajaran', 'bidangstudi']).toString().trim(),
               username,
-              password: (r.password || '123').toString().trim(),
+              password: (pickField(r, ['password', 'sandi', 'katasandi']) || '123').toString().trim(),
               role: 'guru',
-            });
-            count++;
+            }, null, true);
+            if (ok) count++;
+            else failed++;
           } else {
-            const nama = (r.nama || r.namaLengkap || '').toString().trim();
-            const kelas = (r.kelas || '').toString().trim().toUpperCase();
-            if (!nama || !ALL_CLASSES.includes(kelas)) continue;
-            await saveCollectionItem('students', {
-              nis: (r.nis || '').toString().trim(),
+            const nama = pickField(r, ['nama', 'namalengkap', 'namamurid', 'namasiswa']).toString().trim();
+            const kelas = pickField(r, ['kelas', 'rombel', 'tingkatkelas']).toString().trim().toUpperCase();
+            if (!nama || !ALL_CLASSES.includes(kelas)) {
+              skipped++;
+              continue;
+            }
+            const ok = await saveCollectionItem('students', {
+              nis: pickField(r, ['nis', 'nisn']).toString().trim(),
               nama,
               kelas,
-            });
-            count++;
+            }, null, true);
+            if (ok) count++;
+            else failed++;
           }
         }
         state.modal = null;
-        showToast(`Berhasil mengimpor ${count} data ${target === 'teachers' ? 'guru' : 'murid'}.`);
-        render();
+        if (!IS_PREVIEW) {
+          await loadAllData();
+        } else {
+          render();
+        }
+        if (failed > 0) {
+          showToast(`Impor selesai: ${count} berhasil, ${failed} gagal (cek login Admin & Firestore Rules).`, 'error');
+        } else if (count === 0 && skipped > 0) {
+          showToast(`0 baris terimpor (${skipped} baris terlewat). Cek header kolom Excel.`, 'error');
+        } else {
+          showToast(`Berhasil mengimpor ${count} data ${target === 'teachers' ? 'guru' : 'murid'}${skipped ? ` (${skipped} dilewati)` : ''}.`);
+        }
       } catch (err) {
         console.error(err);
-        showToast('Gagal membaca file Excel.', 'error');
+        showToast('Gagal membaca file Excel: ' + err.message, 'error');
       }
     };
     window.__closeModal = () => { state.modal = null; render(); };
