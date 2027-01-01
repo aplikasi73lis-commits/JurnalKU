@@ -1136,11 +1136,19 @@
 
         <!-- Guru -->
         <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-soft mb-5">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 class="text-base font-bold text-slate-900">Daftar Akun Guru (${state.teachers.length})</h3>
-            <button onclick="window.__openModal('teacher')" class="px-4 py-2 rounded-full bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-bold flex items-center gap-1.5">
-              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Guru
-            </button>
+            <div class="flex items-center gap-2">
+              ${state.teachers.length ? `
+                <button onclick="window.__confirmBulkDelete('teachers', 'semua akun guru (${state.teachers.length} data)')"
+                  class="px-3.5 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Semua Guru
+                </button>
+              ` : ''}
+              <button onclick="window.__openModal('teacher')" class="px-4 py-2 rounded-full bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Guru
+              </button>
+            </div>
           </div>
           ${state.teachers.length ? `
             <div class="space-y-2.5 max-h-60 overflow-y-auto custom-scroll">
@@ -1150,7 +1158,7 @@
                     <div class="text-sm font-bold text-slate-900">${esc(t.namaLengkap)}</div>
                     <div class="text-xs text-slate-500">User: <b>${esc(t.username)}</b> • NIP: ${esc(t.nip || '-')} • Mapel: ${esc(t.mapelUtama || '-')}</div>
                   </div>
-                  <button onclick='window.__confirmDelete("teachers", "${esc(t.id)}", "${esc(t.namaLengkap)}")' class="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600">
+                  <button onclick='window.__confirmDelete("teachers", "${esc(t.id)}", "${esc(t.namaLengkap)}")' title="Hapus Guru" class="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -1159,23 +1167,72 @@
           ` : `<p class="text-xs text-slate-400">Belum ada akun guru terdaftar.</p>`}
         </div>
 
-        <!-- Rekap Murid VII A-D, VIII A-D, IX A-D -->
+        <!-- Rekap & Kelola Murid VII A-D, VIII A-D, IX A-D -->
         <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-soft mb-5">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base font-bold text-slate-900">Data Murid (${state.students.length} siswa)</h3>
-              <p class="text-xs text-slate-500">Rombel VII A–D, VIII A–D, dan IX A–D</p>
+              <p class="text-xs text-slate-500">Klik rombel untuk melihat & menghapus murid, atau hapus per rombel / semua.</p>
             </div>
-            <button onclick="window.__openModal('student')" class="px-4 py-2 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">+ Murid</button>
+            <div class="flex flex-wrap items-center gap-2">
+              ${state.students.length ? `
+                <button onclick="window.__confirmBulkDelete('students', 'semua data murid (${state.students.length} siswa)')"
+                  class="px-3.5 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Semua Murid
+                </button>
+              ` : ''}
+              <button onclick="window.__openModal('student')" class="px-4 py-2 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">+ Murid</button>
+            </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            ${ALL_CLASSES.map(k => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-800">${k}</span>
-                <span class="px-2 py-0.5 rounded-full bg-white text-primary-600 text-[11px] font-bold border border-slate-200/70">${studentCounts[k]} murid</span>
-              </div>
-            `).join('')}
+            ${ALL_CLASSES.map(k => {
+              const active = state.selectedStudentClass === k;
+              return `
+                <button type="button" onclick="window.__selectStudentClass('${k}')"
+                  class="p-3 rounded-2xl border flex items-center justify-between text-left transition-all ${active ? 'bg-primary-50 border-primary-300' : 'bg-slate-50 border-slate-100 hover:bg-slate-100/70'}">
+                  <span class="text-xs font-extrabold text-slate-800">${k}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-white text-primary-600 text-[11px] font-bold border border-slate-200/70">${studentCounts[k]} murid</span>
+                </button>
+              `;
+            }).join('')}
           </div>
+
+          ${state.selectedStudentClass ? (() => {
+            const k = state.selectedStudentClass;
+            const listKelas = state.students.filter(s => s.kelas === k);
+            return `
+              <div class="mt-4 pt-4 border-t border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div class="text-xs font-extrabold text-slate-800">Daftar Murid Kelas ${k} (${listKelas.length} siswa)</div>
+                  <div class="flex items-center gap-2">
+                    ${listKelas.length ? `
+                      <button type="button" onclick='window.__confirmBulkDelete("students", "seluruh murid kelas ${k} (${listKelas.length} siswa)", "${k}")'
+                        class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">
+                        Hapus Rombel ${k}
+                      </button>
+                    ` : ''}
+                    <button type="button" onclick="window.__selectStudentClass('')" class="text-[11px] font-bold text-slate-500 hover:text-slate-700">Tutup</button>
+                  </div>
+                </div>
+                ${listKelas.length ? `
+                  <div class="space-y-2 max-h-60 overflow-y-auto custom-scroll">
+                    ${listKelas.map(st => `
+                      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <div>
+                          <div class="text-xs font-bold text-slate-900">${esc(st.nama)}</div>
+                          <div class="text-[11px] text-slate-500">NIS: ${esc(st.nis || '-')} • Kelas ${esc(st.kelas)}</div>
+                        </div>
+                        <button type="button" onclick='window.__confirmDelete("students", "${esc(st.id)}", "${esc(st.nama)}")' title="Hapus Murid"
+                          class="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<p class="text-xs text-slate-400">Belum ada murid di kelas ${k}.</p>`}
+              </div>
+            `;
+          })() : ''}
         </div>
 
         <div class="grid md:grid-cols-2 gap-5">
@@ -1322,6 +1379,7 @@
       const { type, data } = state.modal;
 
       if (type === 'confirmDelete') {
+        const isBulk = Boolean(data.bulk);
         return `
           <div class="fixed inset-0 z-[100001] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
@@ -1332,7 +1390,10 @@
               <p class="text-sm text-slate-500 mt-1">Anda yakin ingin menghapus <b>${esc(data.label)}</b>? Tindakan ini tidak dapat dibatalkan.</p>
               <div class="flex gap-2.5 mt-6">
                 <button onclick="window.__closeModal()" class="flex-1 py-2.5 rounded-full bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200">Batal</button>
-                <button onclick='window.__doDelete("${esc(data.col)}", "${esc(data.id)}")' class="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-sm font-bold hover:bg-rose-700">Ya, Hapus</button>
+                ${isBulk
+                  ? `<button onclick='window.__doBulkDelete("${esc(data.col)}", "${esc(data.kelas || '')}")' class="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-sm font-bold hover:bg-rose-700">Ya, Hapus Semua</button>`
+                  : `<button onclick='window.__doDelete("${esc(data.col)}", "${esc(data.id)}")' class="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-sm font-bold hover:bg-rose-700">Ya, Hapus</button>`
+                }
               </div>
             </div>
           </div>
@@ -1996,9 +2057,52 @@
       state.modal = { type: 'confirmDelete', data: { col, id, label } };
       render();
     };
+    window.__confirmBulkDelete = (col, label, kelas = '') => {
+      state.modal = { type: 'confirmDelete', data: { col, label, kelas, bulk: true } };
+      render();
+    };
+    window.__selectStudentClass = (kelas) => {
+      state.selectedStudentClass = kelas;
+      render();
+    };
     window.__doDelete = async (col, id) => { await deleteCollectionItem(col, id); };
-    window.__verifyJournal = async (id) => {
-      await saveCollectionItem('journals', { status: 'Terverifikasi' }, id);
+    window.__doBulkDelete = async (col, kelas = '') => {
+      const targets = (state[col] || []).filter(item => !kelas || item.kelas === kelas);
+      if (!targets.length) {
+        state.modal = null;
+        return render();
+      }
+      if (IS_PREVIEW) {
+        const targetIds = new Set(targets.map(x => x.id));
+        state[col] = state[col].filter(x => !targetIds.has(x.id));
+        showToast(`Berhasil menghapus ${targets.length} data (Mode Preview).`);
+        state.modal = null;
+        render();
+        return;
+      }
+      try {
+        const { doc, deleteDoc } = fbFs;
+        let ok = 0;
+        let fail = 0;
+        for (const item of targets) {
+          try {
+            await deleteDoc(doc(db, col, item.id));
+            ok++;
+          } catch (_) {
+            fail++;
+          }
+        }
+        state.modal = null;
+        await loadAllData();
+        if (fail > 0) {
+          showToast(`Terhapus ${ok} data, ${fail} gagal (cek login Admin & Firestore Rules).`, 'error');
+        } else {
+          showToast(`Berhasil menghapus ${ok} data dari Firestore.`);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal menghapus data massal: ' + err.message, 'error');
+      }
     };
     window.__logout = handleLogout;
     window.__handleKopUpload = (input) => {
