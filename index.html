@@ -191,6 +191,10 @@
       activeTab: 'beranda', // beranda | jurnal | jadwal | laporan | admin | profil
       searchQuery: '',
       modal: null, // null | { type: 'journal' | 'teacher' | 'class' | 'subject' | 'schedule' | 'student' | 'importExcel' | 'confirmDelete', data?: any }
+      reportDate: todayStr,
+      reportFilterAllDates: false,
+      reportMode: 'jurnal', // 'jurnal' | 'absensi'
+      reportTeacherId: '',
       teachers: [],
       classes: [],
       subjects: [],
@@ -665,7 +669,28 @@
         );
       }
       if (state.filterTanggal) list = list.filter(j => j.tanggal === state.filterTanggal);
-      if (state.filterStatus) list = list.filter(j => j.status === state.filterStatus);
+      return list;
+    }
+
+    function getReportJournals() {
+      let list = [...state.journals];
+      if (state.currentUser?.role === 'guru') {
+        list = list.filter(j => j.teacherId === state.currentUser.id);
+      } else if (state.reportTeacherId) {
+        list = list.filter(j => j.teacherId === state.reportTeacherId);
+      }
+      if (!state.reportFilterAllDates && state.reportDate) {
+        list = list.filter(j => j.tanggal === state.reportDate);
+      }
+      if (state.searchQuery.trim()) {
+        const q = state.searchQuery.toLowerCase();
+        list = list.filter(j =>
+          (j.materi || '').toLowerCase().includes(q) ||
+          (j.namaKelas || '').toLowerCase().includes(q) ||
+          (j.namaMapel || '').toLowerCase().includes(q) ||
+          (j.teacherName || '').toLowerCase().includes(q)
+        );
+      }
       return list;
     }
 
@@ -674,8 +699,6 @@
       const myJournals = getVisibleJournals();
       const todayJournals = myJournals.filter(j => j.tanggal === todayStr);
       const latest = myJournals[0];
-      const verifiedCount = myJournals.filter(j => j.status === 'Terverifikasi').length;
-      const progressPct = myJournals.length ? Math.round((verifiedCount / myJournals.length) * 100) : 0;
 
       return `
         <!-- Hero Greeting Banner -->
@@ -722,14 +745,13 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="font-bold text-slate-900 text-sm sm:text-base truncate">${esc(latest.materi)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${latest.status === 'Terverifikasi' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${esc(latest.status)}</span>
                 </div>
                 <p class="text-xs font-medium text-slate-500 mt-1">${esc(latest.namaMapel)} • Kelas ${esc(latest.namaKelas)} • Jam ke-${esc(latest.jamKe)}</p>
-                <div class="mt-2.5 flex items-center gap-3">
-                  <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div class="h-full bg-primary-600 rounded-full" style="width: ${progressPct}%"></div>
-                  </div>
-                  <span class="text-xs font-bold text-slate-600">${progressPct}% Terverifikasi</span>
+                <div class="mt-2 flex items-center gap-3 text-xs font-bold text-slate-600">
+                  <span class="text-emerald-600">Hadir: ${Number(latest.jumlahHadir || 0)}</span>
+                  <span class="text-blue-600">Izin: ${Number(latest.jumlahIzin || 0)}</span>
+                  <span class="text-amber-600">Sakit: ${Number(latest.jumlahSakit || 0)}</span>
+                  <span class="text-rose-600">Alpa: ${Number(latest.jumlahAlpa || 0)}</span>
                 </div>
               </div>
               <button onclick='window.__openJournalModal(${JSON.stringify(latest.id)})'
@@ -836,14 +858,7 @@
         <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 mb-5 shadow-soft flex flex-wrap gap-3">
           <input type="date" value="${esc(state.filterTanggal)}" onchange="window.__setFilter('filterTanggal', this.value)"
             class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:border-primary-600" />
-          <select onchange="window.__setFilter('filterStatus', this.value)"
-            class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:border-primary-600 bg-white">
-            <option value="">Semua Status</option>
-            <option value="Terverifikasi" ${state.filterStatus === 'Terverifikasi' ? 'selected' : ''}>Terverifikasi</option>
-            <option value="Menunggu" ${state.filterStatus === 'Menunggu' ? 'selected' : ''}>Menunggu</option>
-            <option value="Draft" ${state.filterStatus === 'Draft' ? 'selected' : ''}>Draft</option>
-          </select>
-          ${(state.filterTanggal || state.filterStatus || state.searchQuery) ? `
+          ${(state.filterTanggal || state.searchQuery) ? `
             <button onclick="window.__resetFilters()" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">
               Reset Filter
             </button>
@@ -859,7 +874,6 @@
                     <div class="flex items-center gap-2 flex-wrap mb-1">
                       <span class="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-bold">${esc(j.namaKelas)}</span>
                       <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">${esc(j.namaMapel)}</span>
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${j.status === 'Terverifikasi' ? 'bg-emerald-50 text-emerald-700' : j.status === 'Menunggu' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}">${esc(j.status)}</span>
                     </div>
                     <h4 class="text-base font-bold text-slate-900">${esc(j.materi)}</h4>
                     <p class="text-xs font-medium text-slate-500 mt-1">
@@ -874,12 +888,6 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    ${state.currentUser.role === 'admin' && j.status !== 'Terverifikasi' ? `
-                      <button onclick='window.__verifyJournal("${esc(j.id)}")' title="Verifikasi"
-                        class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1">
-                        <i data-lucide="check" class="w-3.5 h-3.5"></i> Verifikasi
-                      </button>
-                    ` : ''}
                     <button onclick='window.__openJournalModal("${esc(j.id)}")' title="Edit"
                       class="p-2 rounded-xl bg-slate-100 hover:bg-primary-50 text-slate-600 hover:text-primary-600">
                       <i data-lucide="pencil" class="w-4 h-4"></i>
@@ -962,15 +970,33 @@
     }
 
     function renderLaporan() {
-      const list = getVisibleJournals();
+      const list = getReportJournals();
       const totalHadir = list.reduce((a, b) => a + Number(b.jumlahHadir || 0), 0);
-      const totalVerified = list.filter(j => j.status === 'Terverifikasi').length;
+      const totalIzin = list.reduce((a, b) => a + Number(b.jumlahIzin || 0), 0);
+      const totalSakit = list.reduce((a, b) => a + Number(b.jumlahSakit || 0), 0);
+      const totalAlpa = list.reduce((a, b) => a + Number(b.jumlahAlpa || 0), 0);
+
+      const signerTeacher = state.currentUser.role === 'guru'
+        ? state.currentUser
+        : (state.teachers.find(t => t.id === state.reportTeacherId) || { namaLengkap: list[0]?.teacherName || '_______________________', nip: '...........................' });
+
+      // Kelas yang diampu guru pada tanggal terpilih (dari jurnal & jadwal hari tersebut)
+      const dayName = state.reportDate
+        ? ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(state.reportDate + 'T00:00:00').getDay()]
+        : '';
+      const activeTeacherId = state.currentUser.role === 'guru' ? state.currentUser.id : state.reportTeacherId;
+      const classesFromJournals = list.map(j => j.namaKelas).filter(Boolean);
+      const classesFromSchedules = state.schedules
+        .filter(s => (!activeTeacherId || s.teacherId === activeTeacherId) && (!state.reportFilterAllDates && dayName ? s.hari === dayName : true))
+        .map(s => s.namaKelas)
+        .filter(Boolean);
+      const classesDiampu = Array.from(new Set([...classesFromJournals, ...classesFromSchedules]));
 
       return `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 no-print">
           <div>
-            <h2 class="text-xl font-extrabold text-slate-900">Rekap & Laporan</h2>
-            <p class="text-xs font-medium text-slate-500">Ringkasan pengisian jurnal harian yang siap dicetak atau diunduh.</p>
+            <h2 class="text-xl font-extrabold text-slate-900">Rekap & Cetak Laporan</h2>
+            <p class="text-xs font-medium text-slate-500">Pilih tanggal kalender untuk mencetak rekap jurnal atau daftar hadir kelas yang diampu.</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="window.__exportCSV()" class="px-4 py-2.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-2">
@@ -978,6 +1004,36 @@
             </button>
             <button onclick="window.print()" class="px-5 py-2.5 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-float flex items-center gap-2">
               <i data-lucide="printer" class="w-4 h-4"></i> Cetak PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Kontrol Kalender, Mode Cetak & Guru (No-Print) -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 mb-5 shadow-soft no-print flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Tanggal:</label>
+            <input type="date" value="${esc(state.reportDate)}" ${state.reportFilterAllDates ? 'disabled' : ''}
+              onchange="window.__setReportDate(this.value)"
+              class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-50" />
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
+            <input type="checkbox" ${state.reportFilterAllDates ? 'checked' : ''} onchange="window.__toggleReportAllDates(this.checked)" class="rounded border-slate-300" />
+            Semua Tanggal
+          </label>
+          ${state.currentUser.role === 'admin' ? `
+            <select onchange="window.__setReportTeacher(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white">
+              <option value="">Semua Guru</option>
+              ${state.teachers.map(t => `<option value="${esc(t.id)}" ${state.reportTeacherId === t.id ? 'selected' : ''}>${esc(t.namaLengkap)}</option>`).join('')}
+            </select>
+          ` : ''}
+          <div class="ml-auto flex p-1 rounded-xl bg-slate-100">
+            <button type="button" onclick="window.__setReportMode('jurnal')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${state.reportMode === 'jurnal' ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-600'}">
+              Rekap Jurnal
+            </button>
+            <button type="button" onclick="window.__setReportMode('absensi')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${state.reportMode === 'absensi' ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-600'}">
+              Daftar Hadir Kelas
             </button>
           </div>
         </div>
@@ -990,68 +1046,132 @@
           ` : ''}
           <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
             <div>
-              <h3 class="text-lg font-extrabold text-slate-900">Laporan Jurnal Harian Guru</h3>
-              <p class="text-xs text-slate-500">Dicetak oleh: ${esc(state.currentUser.namaLengkap)} • ${formatTanggal(todayStr)}</p>
+              <h3 class="text-lg font-extrabold text-slate-900">
+                ${state.reportMode === 'absensi' ? 'Daftar Hadir Kelas yang Diampu' : 'Laporan Jurnal Harian Guru'}
+              </h3>
+              <p class="text-xs text-slate-500">
+                Guru: <b>${esc(signerTeacher.namaLengkap)}</b> •
+                Periode: <b>${state.reportFilterAllDates ? 'Semua Tanggal' : formatTanggal(state.reportDate)}</b>
+              </p>
             </div>
             <div class="text-right">
-              <div class="text-2xl font-extrabold text-primary-600">${list.length}</div>
-              <div class="text-[11px] font-bold text-slate-400">Total Sesi</div>
+              <div class="text-2xl font-extrabold text-primary-600">${state.reportMode === 'absensi' ? classesDiampu.length : list.length}</div>
+              <div class="text-[11px] font-bold text-slate-400">${state.reportMode === 'absensi' ? 'Kelas Diampu' : 'Total Sesi'}</div>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-3 mb-6">
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="text-[11px] font-bold text-slate-500">Terverifikasi</div>
-              <div class="text-xl font-extrabold text-emerald-600">${totalVerified}</div>
+          <div class="grid grid-cols-4 gap-3 mb-6">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] font-bold text-slate-500">Hadir</div>
+              <div class="text-lg font-extrabold text-emerald-600">${totalHadir}</div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="text-[11px] font-bold text-slate-500">Menunggu</div>
-              <div class="text-xl font-extrabold text-amber-600">${list.length - totalVerified}</div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] font-bold text-slate-500">Izin</div>
+              <div class="text-lg font-extrabold text-blue-600">${totalIzin}</div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="text-[11px] font-bold text-slate-500">Total Hadir</div>
-              <div class="text-xl font-extrabold text-primary-600">${totalHadir}</div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] font-bold text-slate-500">Sakit</div>
+              <div class="text-lg font-extrabold text-amber-600">${totalSakit}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] font-bold text-slate-500">Alpa</div>
+              <div class="text-lg font-extrabold text-rose-600">${totalAlpa}</div>
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider">
-                  <th class="p-3 rounded-l-xl font-bold">Tanggal</th>
-                  <th class="p-3 font-bold">Guru</th>
-                  <th class="p-3 font-bold">Kelas / Mapel</th>
-                  <th class="p-3 font-bold">Materi</th>
-                  <th class="p-3 font-bold">H/I/S/A</th>
-                  <th class="p-3 rounded-r-xl font-bold">Status</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${list.length ? list.map(j => `
-                  <tr>
-                    <td class="p-3 whitespace-nowrap font-semibold text-slate-700">${esc(j.tanggal)}</td>
-                    <td class="p-3 font-medium text-slate-700">${esc(j.teacherName)}</td>
-                    <td class="p-3 font-medium text-slate-700">${esc(j.namaKelas)} — ${esc(j.namaMapel)}</td>
-                    <td class="p-3 text-slate-600">${esc(j.materi)}</td>
-                    <td class="p-3 whitespace-nowrap font-bold text-slate-700">${j.jumlahHadir}/${j.jumlahIzin}/${j.jumlahSakit}/${j.jumlahAlpa}</td>
-                    <td class="p-3 text-[11px] text-slate-600">
-                      ${(j.muridIzin || []).length ? `<div><b class="text-blue-600">I:</b> ${esc(j.muridIzin.join(', '))}</div>` : ''}
-                      ${(j.muridSakit || []).length ? `<div><b class="text-amber-600">S:</b> ${esc(j.muridSakit.join(', '))}</div>` : ''}
-                      ${(j.muridAlpa || []).length ? `<div><b class="text-rose-600">A:</b> ${esc(j.muridAlpa.join(', '))}</div>` : ''}
-                      ${!(j.muridIzin || []).length && !(j.muridSakit || []).length && !(j.muridAlpa || []).length ? '-' : ''}
-                    </td>
-                    <td class="p-3 font-bold ${j.status === 'Terverifikasi' ? 'text-emerald-600' : 'text-amber-600'}">${esc(j.status)}</td>
+          ${state.reportMode === 'absensi' ? `
+            <div class="space-y-5">
+              ${classesDiampu.length ? classesDiampu.map(kelas => {
+                const studentsInClass = state.students.filter(s => s.kelas === kelas);
+                const classJournals = list.filter(j => j.namaKelas === kelas);
+                const izinNames = new Set(classJournals.flatMap(j => j.muridIzin || []));
+                const sakitNames = new Set(classJournals.flatMap(j => j.muridSakit || []));
+                const alpaNames = new Set(classJournals.flatMap(j => j.muridAlpa || []));
+
+                return `
+                  <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                      <span class="text-sm font-extrabold text-slate-900">Kelas ${esc(kelas)}</span>
+                      <span class="text-xs font-semibold text-slate-500">${studentsInClass.length} Murid Terdaftar</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr class="bg-white border-b border-slate-100 text-slate-500">
+                            <th class="p-2.5 w-12 font-bold">No</th>
+                            <th class="p-2.5 font-bold">NIS</th>
+                            <th class="p-2.5 font-bold">Nama Murid</th>
+                            <th class="p-2.5 w-24 font-bold text-center">Keterangan</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                          ${studentsInClass.length ? studentsInClass.map((st, idx) => {
+                            const ket = izinNames.has(st.nama) ? 'Izin' : sakitNames.has(st.nama) ? 'Sakit' : alpaNames.has(st.nama) ? 'Alpa' : 'Hadir';
+                            return `
+                              <tr>
+                                <td class="p-2.5 text-slate-500">${idx + 1}</td>
+                                <td class="p-2.5 text-slate-600">${esc(st.nis || '-')}</td>
+                                <td class="p-2.5 font-semibold text-slate-800">${esc(st.nama)}</td>
+                                <td class="p-2.5 text-center font-bold ${ket === 'Hadir' ? 'text-emerald-600' : ket === 'Izin' ? 'text-blue-600' : ket === 'Sakit' ? 'text-amber-600' : 'text-rose-600'}">${ket}</td>
+                              </tr>
+                            `;
+                          }).join('') : `
+                            <tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data murid terdaftar di kelas ${esc(kelas)}.</td></tr>
+                          `}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `
+                <div class="p-8 text-center text-slate-400 text-xs">Tidak ada kelas yang diampu pada tanggal yang dipilih.</div>
+              `}
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider">
+                    <th class="p-3 rounded-l-xl font-bold">Tanggal</th>
+                    <th class="p-3 font-bold">Guru</th>
+                    <th class="p-3 font-bold">Kelas / Mapel</th>
+                    <th class="p-3 font-bold">Materi</th>
+                    <th class="p-3 font-bold">H/I/S/A</th>
+                    <th class="p-3 rounded-r-xl font-bold">Keterangan Murid</th>
                   </tr>
-                `).join('') : `
-                  <tr><td colspan="7" class="p-8 text-center text-slate-400">Belum ada data untuk ditampilkan.</td></tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${list.length ? list.map(j => `
+                    <tr>
+                      <td class="p-3 whitespace-nowrap font-semibold text-slate-700">${esc(j.tanggal)}</td>
+                      <td class="p-3 font-medium text-slate-700">${esc(j.teacherName)}</td>
+                      <td class="p-3 font-medium text-slate-700">${esc(j.namaKelas)} — ${esc(j.namaMapel)}</td>
+                      <td class="p-3 text-slate-600">${esc(j.materi)}</td>
+                      <td class="p-3 whitespace-nowrap font-bold text-slate-700">${j.jumlahHadir}/${j.jumlahIzin}/${j.jumlahSakit}/${j.jumlahAlpa}</td>
+                      <td class="p-3 text-[11px] text-slate-600">
+                        ${(j.muridIzin || []).length ? `<div><b class="text-blue-600">I:</b> ${esc(j.muridIzin.join(', '))}</div>` : ''}
+                        ${(j.muridSakit || []).length ? `<div><b class="text-amber-600">S:</b> ${esc(j.muridSakit.join(', '))}</div>` : ''}
+                        ${(j.muridAlpa || []).length ? `<div><b class="text-rose-600">A:</b> ${esc(j.muridAlpa.join(', '))}</div>` : ''}
+                        ${!(j.muridIzin || []).length && !(j.muridSakit || []).length && !(j.muridAlpa || []).length ? '-' : ''}
+                      </td>
+                    </tr>
+                  `).join('') : `
+                    <tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada data untuk ditampilkan.</td></tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+          `}
 
-          <!-- Tanda Tangan Kepala Sekolah -->
-          <div class="mt-10 flex justify-end">
-            <div class="w-64 text-center text-xs text-slate-700">
+          <!-- Tanda Tangan Ganda: Guru Bersangkutan & Kepala Sekolah -->
+          <div class="mt-10 grid grid-cols-2 gap-6 text-xs text-slate-700">
+            <div class="text-center">
+              <p class="mb-1">${state.reportDate && !state.reportFilterAllDates ? formatTanggal(state.reportDate) : formatTanggal(todayStr)}</p>
+              <p class="font-bold text-slate-900 mb-16">Guru Mata Pelajaran</p>
+              <p class="font-extrabold text-slate-900 underline">${esc(signerTeacher.namaLengkap || '_______________________')}</p>
+              <p class="text-slate-600 mt-0.5">NIP. ${esc(signerTeacher.nip || '...........................')}</p>
+            </div>
+            <div class="text-center">
               <p class="mb-1">Mengetahui,</p>
               <p class="font-bold text-slate-900 mb-16">Kepala Sekolah</p>
               <p class="font-extrabold text-slate-900 underline">${esc(state.schoolSettings.namaKepalaSekolah || '_______________________')}</p>
@@ -1315,7 +1435,7 @@
               <span class="text-amber-500">🔥</span> ${myJournals.length}
             </div>
             <div class="flex items-center gap-1.5 text-sm font-extrabold text-slate-800">
-              <span class="text-primary-600">✓</span> ${myJournals.filter(j => j.status === 'Terverifikasi').length}
+              <span class="text-primary-600">📚</span> ${state.schedules.length}
             </div>
           </div>
 
@@ -1873,7 +1993,6 @@
               muridSakit,
               muridAlpa,
               catatanRefleksi: fd.get('catatanRefleksi') || '',
-              status: editId ? (state.journals.find(x => x.id === editId)?.status || 'Menunggu') : 'Menunggu',
             };
             await saveCollectionItem('journals', payload, editId);
           } else if (type === 'teacher') {
@@ -1922,7 +2041,11 @@
     window.__setTab = (tab) => { state.activeTab = tab; render(); };
     window.__setSearch = (val) => { state.searchQuery = val; if (state.activeTab === 'beranda' && val.trim()) state.activeTab = 'jurnal'; render(); };
     window.__setFilter = (key, val) => { state[key] = val; render(); };
-    window.__resetFilters = () => { state.filterTanggal = ''; state.filterStatus = ''; state.searchQuery = ''; render(); };
+    window.__resetFilters = () => { state.filterTanggal = ''; state.searchQuery = ''; render(); };
+    window.__setReportDate = (val) => { state.reportDate = val || todayStr; state.reportFilterAllDates = false; render(); };
+    window.__toggleReportAllDates = (checked) => { state.reportFilterAllDates = Boolean(checked); render(); };
+    window.__setReportMode = (mode) => { state.reportMode = mode; render(); };
+    window.__setReportTeacher = (id) => { state.reportTeacherId = id; render(); };
     window.__openModal = (type, data = null) => { state.modal = { type, data }; render(); };
     window.__openScheduleModal = (id) => {
       const data = state.schedules.find(s => s.id === id) || null;
@@ -2124,15 +2247,15 @@
       render();
     };
     window.__exportCSV = () => {
-      const rows = getVisibleJournals();
-      const header = ['Tanggal', 'Jam Ke', 'Guru', 'Kelas', 'Mapel', 'Materi', 'Hadir', 'Izin', 'Sakit', 'Alpa', 'Status'];
+      const rows = getReportJournals();
+      const header = ['Tanggal', 'Jam Ke', 'Guru', 'Kelas', 'Mapel', 'Materi', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
       const csv = [
         header.join(','),
         ...rows.map(j => [
           j.tanggal, j.jamKe, `"${(j.teacherName || '').replace(/"/g, '""')}"`,
           `"${(j.namaKelas || '').replace(/"/g, '""')}"`, `"${(j.namaMapel || '').replace(/"/g, '""')}"`,
           `"${(j.materi || '').replace(/"/g, '""')}"`,
-          j.jumlahHadir, j.jumlahIzin, j.jumlahSakit, j.jumlahAlpa, j.status
+          j.jumlahHadir, j.jumlahIzin, j.jumlahSakit, j.jumlahAlpa
         ].join(','))
       ].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
